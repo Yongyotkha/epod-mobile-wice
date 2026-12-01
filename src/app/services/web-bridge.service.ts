@@ -444,7 +444,7 @@ export class WebBridgeService {
         return;
       }
 
-      const toResult = (pos: GeolocationPosition) => ({
+      const toResult = (pos: Position) => ({
         latitude: String(pos.coords.latitude),
         longitude: String(pos.coords.longitude),
         accuracy: String(pos.coords.accuracy),
