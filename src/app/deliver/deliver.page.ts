@@ -165,7 +165,10 @@ export class DeliverPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   async ngOnInit() {
-    await this.utilservice.requestGPSPermission();
+    // On web, location is requested once on Home after login.
+    if (this.webBridge.isNative()) {
+      await this.utilservice.requestGPSPermission();
+    }
     // await this.downloadMyJob();
     this.dropnumber = [];
     this.countwork = 0;
@@ -345,7 +348,9 @@ export class DeliverPage implements OnInit, AfterViewInit, OnDestroy {
         (err) => {
           console.log(err);
           this.stopQrScanning();
-          alert("ไม่สามารถเปิดกล้องได้ กรุณาอนุญาตสิทธิ์กล้อง");
+          if (err !== 'cancelled') {
+            alert("ไม่สามารถเปิดกล้องได้ กรุณาอนุญาตสิทธิ์กล้อง");
+          }
         }
       );
       return;

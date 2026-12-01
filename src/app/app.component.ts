@@ -106,7 +106,10 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.util.requestGPSPermission();
+    // On web, Home page asks once after login. Avoid prompting on every app boot here.
+    if (this.platform.is('hybrid') || this.platform.is('cordova') || this.platform.is('capacitor')) {
+      this.util.requestGPSPermission();
+    }
     
     // Override Storage.prototype.clear to preserve remember me credentials globally (supports iOS WKWebView)
     const originalClear = Storage.prototype.clear;

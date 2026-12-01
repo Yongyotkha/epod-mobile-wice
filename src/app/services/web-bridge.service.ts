@@ -300,7 +300,13 @@ export class WebBridgeService {
       'z-index:100000', 'padding:12px 28px', 'border:0', 'border-radius:8px',
       'background:#c62828', 'color:#fff', 'font-size:16px', 'font-family:Kanit,sans-serif'
     ].join(';');
-    cancelBtn.onclick = () => this.stopQrScan();
+    cancelBtn.onclick = () => {
+      this.stopQrScan();
+      // Notify caller so pages can restore UI / navigate away (avoids white screen)
+      if (onError) {
+        onError('cancelled');
+      }
+    };
 
     overlay.appendChild(video);
     overlay.appendChild(switchBtn);
@@ -430,6 +436,14 @@ export class WebBridgeService {
     }
     this.qrOverlayEl = null;
     document.documentElement.classList.remove('qr-frame');
+    // Always restore page backgrounds after web scan ends
+    document.body.classList.remove('scanner-active');
+    document.body.classList.remove('qr-scanning');
+    document.body.style.opacity = '1';
+    const ionApp = document.querySelector('ion-app') as HTMLElement;
+    if (ionApp) {
+      ionApp.classList.remove('cameraView');
+    }
   }
 
   getCurrentPosition(): Promise<{

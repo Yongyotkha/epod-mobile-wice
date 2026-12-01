@@ -48,8 +48,10 @@ export class CompletejobQrscannerComponent implements OnInit, OnDestroy {
         },
         (e) => {
           console.error("QR Scanner Error:", e);
-          alert("เกิดข้อผิดพลาดในการเปิดกล้อง: " + e);
           this.stopScannerUI();
+          if (e !== "cancelled") {
+            alert("เกิดข้อผิดพลาดในการเปิดกล้อง: " + e);
+          }
           this.navController.back();
         }
       );

@@ -33,6 +33,8 @@ export class UtilService {
   public signatureData = "";
   /** Avoid repeating the web location explanation dialog every page. */
   private webLocationPromptShown = false;
+  /** Prevent overlapping location prompts from multiple pages. */
+  private webLocationPromptInFlight = false;
   public driverInfo: {
     driverCode: string;
     firstName: string;
@@ -329,39 +331,43 @@ export class UtilService {
 
   /**
    * Web: explain why location is needed, then trigger the browser permission prompt.
-   * Called after login when Home loads.
+   * Only once per session. Later pages do not re-ask or re-query until submit needs it.
    */
   private async requestWebLocationPermission() {
-    // If we already have coordinates this session, skip the prompt noise.
+    // Already have coords this session.
     if (this.locationData && this.locationData.latitude && this.locationData.longitude) {
       return;
     }
-    // Show the explanation only once after login; later pages just refresh quietly.
-    if (this.webLocationPromptShown) {
-      this.getLocationCoordinates(false);
+    // Already asked (or asking) — do not spam geolocation / dialogs on every page.
+    if (this.webLocationPromptShown || this.webLocationPromptInFlight) {
       return;
     }
     this.webLocationPromptShown = true;
+    this.webLocationPromptInFlight = true;
 
-    const alert = await this.alertContrl.create({
-      cssClass: "my-custom-class",
-      header: "ขออนุญาตตำแหน่ง",
-      message:
-        "แอปต้องการใช้ตำแหน่งของคุณเพื่อบันทึกพิกัดตอนรับงานและนำส่งสินค้า กรุณากดอนุญาตเมื่อเบราว์เซอร์ถาม",
-      buttons: [
-        {
-          text: "ภายหลัง",
-          role: "cancel",
-        },
-        {
-          text: "เปิดตำแหน่ง",
-          handler: () => {
-            this.getLocationCoordinates(true);
+    try {
+      const alert = await this.alertContrl.create({
+        cssClass: "my-custom-class",
+        header: "ขออนุญาตตำแหน่ง",
+        message:
+          "แอปต้องการใช้ตำแหน่งของคุณเพื่อบันทึกพิกัดตอนรับงานและนำส่งสินค้า กรุณากดอนุญาตเมื่อเบราว์เซอร์ถาม",
+        buttons: [
+          {
+            text: "ภายหลัง",
+            role: "cancel",
           },
-        },
-      ],
-    });
-    await alert.present();
+          {
+            text: "เปิดตำแหน่ง",
+            handler: () => {
+              this.getLocationCoordinates(true);
+            },
+          },
+        ],
+      });
+      await alert.present();
+    } finally {
+      this.webLocationPromptInFlight = false;
+    }
   }
 
   askToTurnOnGPS() {

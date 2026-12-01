@@ -43,7 +43,8 @@ export class GetjobPage implements OnInit, OnDestroy {
   ) { }
 
   async ngOnInit() {
-    this.utilservice.requestGPSPermission();
+    // Location is requested once after login on Home; avoid re-asking on every page.
+    // Coordinates are refreshed when submitting a job if needed.
     console.log(this.utilservice.locationData);
     let userLogin = await localStorage.getItem("userLogin");
     // this.platform.backButton.subscribeWithPriority(0, () => {

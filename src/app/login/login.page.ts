@@ -14,6 +14,7 @@ import {
 import { StatusBar } from "@ionic-native/status-bar/ngx";
 import { UtilService } from "../util.service";
 import { PermissionService } from "../services/permission.service";
+import { WebBridgeService } from "../services/web-bridge.service";
 import { ApiService } from "../api.service";
 import { HttpClient, HttpHeaders, HttpParams } from "@angular/common/http";
 import { environment } from '../../environments/environment';
@@ -49,6 +50,7 @@ export class LoginPage implements OnInit {
     public utilservice:UtilService,
     public http:HttpClient,
     private permissionService: PermissionService,
+    private webBridge: WebBridgeService,
   ) {
     this.loginForm = fb.group({
       username: ["", [Validators.required]],
@@ -68,7 +70,11 @@ export class LoginPage implements OnInit {
   }
 
     async ngOnInit() { 
-      await this.utilservice.requestGPSPermission()
+      // On web, ask for location once after login on Home instead of here
+      // to avoid repeated permission dialogs.
+      if (this.webBridge.isNative()) {
+        await this.utilservice.requestGPSPermission();
+      }
       // request camera permission (returns true if granted)
       try { await this.permissionService.requestCameraPermission(); } catch (e) { console.warn('camera permission request failed', e); }
       this.utilservice.jobList = []
