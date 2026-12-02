@@ -9,7 +9,15 @@
   "background_color": "#0A15D5",
   "theme_color": "#0A15D5",
   "lang": "th",
+  "dir": "ltr",
+  "prefer_related_applications": false,
   "icons": [
+    {
+      "src": "assets/icon/favicon.png",
+      "type": "image/png",
+      "sizes": "48x48",
+      "purpose": "any"
+    },
     {
       "src": "assets/icons/icon-48.webp",
       "type": "image/webp",

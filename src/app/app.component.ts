@@ -111,7 +111,7 @@ export class AppComponent implements OnInit {
 
   constructor(private platform: Platform, private splashScreen: SplashScreen, public dataService: JsonService,
     private statusBar: StatusBar, public router: Router, public util: UtilService, public apiservice: ApiService,
-    private pwaInstall: PwaInstallService,
+    public pwaInstall: PwaInstallService,
     private navCtrl: NavController) {
     this.initializeApp();
     if (localStorage.getItem('keywords')) {
@@ -137,17 +137,27 @@ export class AppComponent implements OnInit {
         .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
         .subscribe((e) => {
           const url = e.urlAfterRedirects || e.url || '';
-          this.showWebNav = this.isWeb && url.indexOf('/login') === -1;
+          const onLogin = url.indexOf('/login') !== -1;
+          this.showWebNav = this.isWeb && !onLogin;
           try {
             document.body.classList.toggle('has-web-nav', this.showWebNav);
           } catch (err) { /* ignore */ }
+          // แนะนำติดตั้ง PWA หลังเข้าหน้าในแอป (ไม่โชว์ตอน login / standalone)
+          if (!onLogin) {
+            this.pwaInstall.schedulePromptIfNeeded();
+          } else {
+            this.pwaInstall.hideSheet();
+          }
         });
       this.showWebNav = this.isWeb && (this.router.url || '').indexOf('/login') === -1;
       try {
         document.body.classList.toggle('has-web-nav', this.showWebNav);
       } catch (err) { /* ignore */ }
-      // ซ่อนเมนูติดตั้งถ้าไม่จำเป็น (เช่น ติดตั้งแล้ว / ไม่ใช่มือถือ)
-      if (!this.pwaInstall.shouldOfferInstall()) {
+      if (this.showWebNav) {
+        this.pwaInstall.schedulePromptIfNeeded();
+      }
+      // เมนูติดตั้ง: เฉพาะเว็บมือถือที่ยังไม่เปิดแบบ standalone
+      if (!this.pwaInstall.isMobileBrowser() || this.pwaInstall.isStandalone()) {
         this.menus = this.menus.filter((m) => m.title !== 'ติดตั้งเป็นแอป');
       }
     }

@@ -37,17 +37,31 @@ messaging.setBackgroundMessageHandler(function (payload) {
   return self.registration.showNotification(notificationTitle, notificationOptions);
 });
 
-// อย่าดัก fetch ทุก request (จะทำให้ API/CORS พัง)
-// รับเฉพาะ navigation ของหน้าเว็บตัวเอง เพื่อให้ยังเป็น PWA ได้
+// PWA: ไม่ cache API / ข้อมูลส่วนบุคคล / รูปถ่าย / token
+// รับเฉพาะ navigation ของหน้าเว็บ — ยิง network ตรง ๆ ทุกครั้ง
 self.addEventListener('fetch', function (event) {
   var req = event.request;
   if (req.method !== 'GET') {
     return;
   }
+  var url = req.url || '';
+  // ไม่ยุ่งกับ API, Firebase, blob, data
+  if (
+    url.indexOf('/api/') !== -1 ||
+    url.indexOf('googleapis.com') !== -1 ||
+    url.indexOf('firebase') !== -1 ||
+    url.indexOf('gstatic.com') !== -1
+  ) {
+    return;
+  }
   if (req.mode !== 'navigate') {
     return;
   }
-  event.respondWith(fetch(req));
+  event.respondWith(
+    fetch(req).catch(function () {
+      return Response.error();
+    })
+  );
 });
 
 self.addEventListener('notificationclick', function (event) {

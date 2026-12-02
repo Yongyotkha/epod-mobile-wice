@@ -1,29 +1,35 @@
 import { Injectable } from '@angular/core';
-import { AlertController, Platform } from '@ionic/angular';
+import { Platform } from '@ionic/angular';
 
-const DISMISS_KEY = 'pwa-install-dismissed';
+const DISMISS_LATER_KEY = 'pwa-install-later-until';
+const INSTALLED_KEY = 'pwa-install-dismissed';
+/** ไว้ภายหลัง: ซ่อน 3 วัน */
+const LATER_MS = 3 * 24 * 60 * 60 * 1000;
 
 /**
- * PWA install — ไม่บังคับเด้งตอนเปิดแอป
- * ผู้ใช้เลือกติดตั้งเองจากเมนูได้
+ * PWA install สำหรับเว็บบนมือถือเท่านั้น
+ * - ไม่รันบน Native (Capacitor/Cordova)
+ * - ไม่แสดงเมื่อเปิดแบบ standalone แล้ว
+ * - Android: beforeinstallprompt
+ * - iOS: แนะนำ Add to Home Screen
  */
 @Injectable({
   providedIn: 'root',
 })
 export class PwaInstallService {
   private deferredPrompt: any = null;
+  private promptScheduled = false;
 
-  constructor(
-    private platform: Platform,
-    private alertCtrl: AlertController
-  ) {}
+  /** แสดง bottom sheet แนะนำติดตั้ง */
+  public showSheet = false;
+  /** โหมดคู่มือ iOS (ขั้นตอน Share → เพิ่มไปยังหน้าโฮม) */
+  public showIosGuide = false;
 
-  /** เรียกครั้งเดียวตอนเปิดแอป (เว็บเท่านั้น) — เก็บ event เฉย ๆ ไม่เด้งบังคับ */
+  constructor(private platform: Platform) {}
+
+  /** เรียกครั้งเดียวตอนเปิดแอป (เว็บเท่านั้น) */
   init(): void {
-    if (this.isNativeApp()) {
-      return;
-    }
-    if (typeof window === 'undefined') {
+    if (this.isNativeApp() || typeof window === 'undefined') {
       return;
     }
 
@@ -36,37 +42,98 @@ export class PwaInstallService {
 
     window.addEventListener('appinstalled', () => {
       this.deferredPrompt = null;
-      try {
-        localStorage.setItem(DISMISS_KEY, 'installed');
-      } catch (err) { /* ignore */ }
+      this.markInstalled();
+      this.hideSheet();
     });
   }
 
-  /** มีทางติดตั้งเร็ว (Android Chrome) หรือยัง */
+  /** หลังเข้าหน้าในแอป (ไม่ใช่ login) — แสดงแบนเนอร์ถ้าเข้าเงื่อนไข */
+  schedulePromptIfNeeded(): void {
+    if (this.promptScheduled || !this.shouldOfferInstall()) {
+      return;
+    }
+    this.promptScheduled = true;
+    setTimeout(() => {
+      if (this.shouldOfferInstall()) {
+        this.showSheet = true;
+        this.showIosGuide = false;
+      }
+    }, 1800);
+  }
+
   canPromptInstall(): boolean {
     return !!this.deferredPrompt && !this.isStandalone();
   }
 
-  /** แสดงว่าควรโชว์เมนูติดตั้งบนเว็บมือถือ */
   shouldOfferInstall(): boolean {
     if (this.isNativeApp() || this.isStandalone()) {
       return false;
     }
-    try {
-      if (localStorage.getItem(DISMISS_KEY) === 'installed') {
-        return false;
-      }
-    } catch (err) { /* ignore */ }
-    return this.isMobile();
+    if (this.isInstalledFlag() || this.isLaterActive()) {
+      return false;
+    }
+    return this.isMobileBrowser();
   }
 
-  /** ผู้ใช้กดจากเมนู — ติดตั้งหรือโชว์วิธี */
+  isIosDevice(): boolean {
+    return this.isIos();
+  }
+
+  /** จากเมนูหรือปุ่มติดตั้ง */
   async offerInstallFromMenu(): Promise<void> {
+    this.showSheet = true;
+    this.showIosGuide = this.isIos() && !this.deferredPrompt;
+    if (this.deferredPrompt) {
+      await this.installFromSheet();
+    }
+  }
+
+  /** ปุ่ม ติดตั้งแอป */
+  async installFromSheet(): Promise<void> {
     if (this.deferredPrompt) {
       await this.triggerNativeInstall();
+      this.hideSheet();
       return;
     }
-    await this.showManualGuide(true);
+    // iOS / เบราว์เซอร์ไม่มี beforeinstallprompt
+    this.showIosGuide = true;
+  }
+
+  /** ปุ่ม ไว้ภายหลัง */
+  dismissLater(): void {
+    try {
+      localStorage.setItem(DISMISS_LATER_KEY, String(Date.now() + LATER_MS));
+    } catch (err) { /* ignore */ }
+    this.hideSheet();
+  }
+
+  hideSheet(): void {
+    this.showSheet = false;
+    this.showIosGuide = false;
+  }
+
+  private markInstalled(): void {
+    try {
+      localStorage.setItem(INSTALLED_KEY, 'installed');
+      localStorage.removeItem(DISMISS_LATER_KEY);
+    } catch (err) { /* ignore */ }
+  }
+
+  private isInstalledFlag(): boolean {
+    try {
+      return localStorage.getItem(INSTALLED_KEY) === 'installed';
+    } catch (err) {
+      return false;
+    }
+  }
+
+  private isLaterActive(): boolean {
+    try {
+      const until = parseInt(localStorage.getItem(DISMISS_LATER_KEY) || '0', 10);
+      return !!until && Date.now() < until;
+    } catch (err) {
+      return false;
+    }
   }
 
   private isNativeApp(): boolean {
@@ -77,9 +144,15 @@ export class PwaInstallService {
     );
   }
 
-  private isStandalone(): boolean {
+  isStandalone(): boolean {
+    if (typeof window === 'undefined') {
+      return false;
+    }
     const nav: any = window.navigator;
     if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
+      return true;
+    }
+    if (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches) {
       return true;
     }
     if (nav && nav.standalone === true) {
@@ -88,19 +161,29 @@ export class PwaInstallService {
     return false;
   }
 
-  private isMobile(): boolean {
+  /** เปิดผ่านเบราว์เซอร์มือถือหรือไม่ */
+  isMobileBrowser(): boolean {
+    if (this.isNativeApp()) {
+      return false;
+    }
     const ua = (window.navigator.userAgent || '').toLowerCase();
     if (/iphone|ipad|ipod|android|mobile/.test(ua)) {
       return true;
     }
-    return this.platform.is('mobile') || this.platform.is('mobileweb') ||
-      this.platform.is('android') || this.platform.is('ios');
+    return (
+      this.platform.is('mobile') ||
+      this.platform.is('mobileweb') ||
+      this.platform.is('android') ||
+      this.platform.is('ios')
+    );
   }
 
   private isIos(): boolean {
     const ua = window.navigator.userAgent || '';
-    return /iPad|iPhone|iPod/.test(ua) ||
-      (this.platform.is('ios') && !this.isNativeApp());
+    return (
+      /iPad|iPhone|iPod/.test(ua) ||
+      (this.platform.is('ios') && !this.isNativeApp())
+    );
   }
 
   private registerServiceWorker(): void {
@@ -108,12 +191,14 @@ export class PwaInstallService {
       return;
     }
     const host = window.location.hostname;
+    // localhost: ถอน SW เพื่อไม่รบกวน API / push ทดสอบ
     if (host === 'localhost' || host === '127.0.0.1') {
       navigator.serviceWorker.getRegistrations().then((regs) => {
         regs.forEach((r) => r.unregister());
       });
       return;
     }
+    // HTTPS โปรดักชั่นเท่านั้น — SW ใช้รับ FCM ไม่ cache ข้อมูลส่วนตัว
     navigator.serviceWorker
       .register('firebase-messaging-sw.js')
       .then((reg) => console.log('[PWA] SW registered', reg.scope))
@@ -131,44 +216,10 @@ export class PwaInstallService {
       const choice = await promptEvent.userChoice;
       console.log('[PWA] install choice', choice);
       if (choice && choice.outcome === 'accepted') {
-        try {
-          localStorage.setItem(DISMISS_KEY, 'installed');
-        } catch (err) { /* ignore */ }
+        this.markInstalled();
       }
     } catch (err) {
       console.warn('[PWA] install prompt failed', err);
     }
-  }
-
-  private async showManualGuide(fromMenu = false): Promise<void> {
-    const message = this.isIos()
-      ? 'บน iPhone: กดปุ่ม Share (□↑) ที่แถบ Safari แล้วเลือก “เพิ่มไปยังหน้าโฮม”'
-      : 'บน Android: กดเมนู ⋮ มุมขวาบนของ Chrome แล้วเลือก “ติดตั้งแอป” หรือ “เพิ่มไปยังหน้าจอหลัก”';
-
-    const buttons: any[] = [
-      {
-        text: 'ปิด',
-        role: 'cancel',
-      },
-    ];
-    if (fromMenu) {
-      buttons.unshift({
-        text: 'ไม่ต้องแสดงในเมนู',
-        handler: () => {
-          try {
-            localStorage.setItem(DISMISS_KEY, 'installed');
-          } catch (err) { /* ignore */ }
-        },
-      });
-    }
-
-    const alert = await this.alertCtrl.create({
-      cssClass: 'my-custom-class',
-      header: 'ติดตั้งเป็นแอป (ไม่บังคับ)',
-      message,
-      backdropDismiss: true,
-      buttons,
-    });
-    await alert.present();
   }
 }

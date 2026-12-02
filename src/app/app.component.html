@@ -145,6 +145,70 @@
         {{this.util.numberVersion}}</ion-text> </ion-footer>
   </ion-menu>
   <ion-router-outlet id="main-content" [class.has-web-nav]="showWebNav"></ion-router-outlet>
+  <!-- PWA install bottom sheet (เว็บมือถือเท่านั้น — ไม่โชว์ตอน standalone / native) -->
+  <div
+    class="pwa-sheet-backdrop"
+    *ngIf="isWeb && pwaInstall.showSheet"
+    (click)="pwaInstall.dismissLater()"
+  ></div>
+  <div
+    class="pwa-sheet"
+    *ngIf="isWeb && pwaInstall.showSheet"
+    role="dialog"
+    aria-label="ติดตั้งแอป"
+    [class.pwa-sheet--above-nav]="showWebNav"
+  >
+    <div class="pwa-sheet__handle" aria-hidden="true"></div>
+    <div class="pwa-sheet__row">
+      <img
+        class="pwa-sheet__icon"
+        src="assets/icons/icon-192.webp"
+        alt="Wice ePOD"
+        width="56"
+        height="56"
+      />
+      <div class="pwa-sheet__text">
+        <div class="pwa-sheet__title">ติดตั้ง Wice ePOD</div>
+        <div class="pwa-sheet__desc">
+          เพิ่มไอคอนบนหน้าจอหลัก เปิดใช้งานได้เหมือนแอป โดยไม่ต้องผ่าน Store
+        </div>
+      </div>
+    </div>
+
+    <div class="pwa-sheet__guide" *ngIf="pwaInstall.showIosGuide">
+      <ng-container *ngIf="pwaInstall.isIosDevice(); else androidGuide">
+        <ol>
+          <li>แตะปุ่ม <strong>Share</strong> (□↑) ที่แถบ Safari</li>
+          <li>เลือก <strong>เพิ่มไปยังหน้าโฮม</strong></li>
+          <li>กด <strong>เพิ่ม</strong> เพื่อยืนยัน</li>
+        </ol>
+      </ng-container>
+      <ng-template #androidGuide>
+        <ol>
+          <li>กดเมนู <strong>⋮</strong> มุมขวาบนของ Chrome</li>
+          <li>เลือก <strong>ติดตั้งแอป</strong> หรือ <strong>เพิ่มไปยังหน้าจอหลัก</strong></li>
+        </ol>
+      </ng-template>
+    </div>
+
+    <div class="pwa-sheet__actions">
+      <button
+        type="button"
+        class="pwa-sheet__btn pwa-sheet__btn--primary"
+        (click)="pwaInstall.installFromSheet()"
+      >
+        ติดตั้งแอป
+      </button>
+      <button
+        type="button"
+        class="pwa-sheet__btn pwa-sheet__btn--ghost"
+        (click)="pwaInstall.dismissLater()"
+      >
+        ไว้ภายหลัง
+      </button>
+    </div>
+  </div>
+
   <!-- Android Classic bottom navigation (เว็บมือถือ) -->
   <nav class="web-nav-bar" *ngIf="showWebNav" aria-label="การนำทาง">
     <button type="button" class="web-nav-btn" (click)="goBack()" aria-label="ย้อนกลับ">
