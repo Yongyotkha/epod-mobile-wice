@@ -52,12 +52,24 @@ export class PwaInstallService {
     if (this.promptScheduled || !this.shouldOfferInstall()) {
       return;
     }
+    // ยังไม่ล็อกอิน → ไม่โชว์บนหน้า login
+    try {
+      if (!localStorage.getItem('loginStatus') && !localStorage.getItem('userLogin')) {
+        return;
+      }
+    } catch (err) { /* ignore */ }
     this.promptScheduled = true;
     setTimeout(() => {
-      if (this.shouldOfferInstall()) {
-        this.showSheet = true;
-        this.showIosGuide = false;
+      if (!this.shouldOfferInstall()) {
+        return;
       }
+      try {
+        if (!localStorage.getItem('loginStatus') && !localStorage.getItem('userLogin')) {
+          return;
+        }
+      } catch (e) { /* ignore */ }
+      this.showSheet = true;
+      this.showIosGuide = false;
     }, 1800);
   }
 

@@ -31,7 +31,7 @@ messaging.setBackgroundMessageHandler(function (payload) {
       (payload.notification && payload.notification.body) ||
       (payload.data && payload.data.body) ||
       '',
-    icon: '/assets/icon/favicon.png',
+    icon: '/assets/icons/icon-192.png',
     data: payload.data || {},
   };
   return self.registration.showNotification(notificationTitle, notificationOptions);

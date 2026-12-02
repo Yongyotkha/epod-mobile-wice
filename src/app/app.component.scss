@@ -244,9 +244,12 @@ ion-content.cus-menu-content{
   flex: 0 0 auto;
   width: 56px;
   height: 56px;
-  border-radius: 12px;
+  /* มุมโค้งแบบไอคอน iOS (squircle-ish) ไม่โชว์กรอบสี่เหลี่ยมแข็ง */
+  border-radius: 22%;
   object-fit: cover;
   background: #0a15d5;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(10, 21, 213, 0.2);
 }
 
 .pwa-sheet__title {
@@ -278,6 +281,15 @@ ion-content.cus-menu-content{
   font-size: 13px;
   line-height: 1.55;
   color: #394063;
+}
+
+.pwa-share-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -3px;
+  margin: 0 2px;
+  color: #0a15d5;
 }
 
 .pwa-sheet__actions {
