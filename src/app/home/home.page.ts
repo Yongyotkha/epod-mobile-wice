@@ -2,8 +2,9 @@ import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { UtilService } from './../util.service';
 import { AuthService } from './../services/auth.service';
+import { FirebaseMessagingService } from './../services/firebase-messaging.service';
 import { Component, OnInit } from '@angular/core';
-import { PopoverController, Events, NavController, AlertController, LoadingController } from '@ionic/angular';
+import { PopoverController, Events, NavController, AlertController, LoadingController, Platform } from '@ionic/angular';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons'
 import { far } from '@fortawesome/free-regular-svg-icons'
@@ -25,6 +26,8 @@ export class HomePage implements OnInit {
     public loadingController:LoadingController,
     private router: Router,
     private authService: AuthService,
+    private fcm: FirebaseMessagingService,
+    private platform: Platform,
     ) {
     library.add(fas, fab, far);
    }
@@ -38,9 +41,28 @@ export class HomePage implements OnInit {
       // document.getElementById("downmyjob").click()
       await this.syncDriverInfo();
       await this.utilservice.requestGPSPermission();
+      await this.initWebPush();
+    }
+    }
 
+  /** ขอสิทธิ์แจ้งเตือน + ได้ FCM token (เว็บเท่านั้น) */
+  private async initWebPush(): Promise<void> {
+    if (this.platform.is('hybrid') || this.platform.is('cordova') || this.platform.is('capacitor')) {
+      return;
     }
+    try {
+      const token = await this.fcm.init();
+      if (token) {
+        try {
+          localStorage.setItem('fcmToken', token);
+        } catch (e) { /* ignore */ }
+        await this.fcm.registerTokenOnServer(token);
+        console.log('[Home] FCM ready', token);
+      }
+    } catch (err) {
+      console.warn('[Home] FCM init failed', err);
     }
+  }
 
   Getjob() {
     this.router.navigate(["/getjob"]);

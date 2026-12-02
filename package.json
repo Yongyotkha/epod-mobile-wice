@@ -66,6 +66,7 @@
     "cordova-plugin-splashscreen": "^5.0.3",
     "cordova-plugin-statusbar": "^2.4.3",
     "core-js": "^2.5.4",
+    "firebase": "^8.10.1",
     "font-awesome": "^4.7.0",
     "ion2-calendar": "^3.0.0-rc.0",
     "ionic-horizontal-calendar": "^1.0.5",

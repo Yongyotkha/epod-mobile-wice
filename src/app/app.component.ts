@@ -7,6 +7,7 @@ import { Router } from '@angular/router';
 import { UtilService } from './util.service';
 import { ApiService } from './api.service';
 import { JsonService } from './json.service';
+import { PwaInstallService } from './services/pwa-install.service';
 
 @Component({
   selector: 'app-root',
@@ -98,7 +99,8 @@ export class AppComponent implements OnInit {
   ];
 
   constructor(private platform: Platform, private splashScreen: SplashScreen, public dataService: JsonService,
-    private statusBar: StatusBar, public router: Router, public util: UtilService, public apiservice: ApiService) {
+    private statusBar: StatusBar, public router: Router, public util: UtilService, public apiservice: ApiService,
+    private pwaInstall: PwaInstallService) {
     this.initializeApp();
     if (localStorage.getItem('keywords')) {
       this.keywords = JSON.parse(localStorage.getItem('keywords'));
@@ -109,6 +111,9 @@ export class AppComponent implements OnInit {
     // On web, Home page asks once after login. Avoid prompting on every app boot here.
     if (this.platform.is('hybrid') || this.platform.is('cordova') || this.platform.is('capacitor')) {
       this.util.requestGPSPermission();
+    } else {
+      // เว็บบนมือถือ: ชวนเพิ่มเป็นไอคอนหน้าจอโฮม
+      this.pwaInstall.init();
     }
     
     // Override Storage.prototype.clear to preserve remember me credentials globally (supports iOS WKWebView)
@@ -222,4 +227,5 @@ export class AppComponent implements OnInit {
     }
 
   }
+
 }

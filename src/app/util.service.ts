@@ -20,8 +20,8 @@ import { WebBridgeService } from "./services/web-bridge.service";
 })
 export class UtilService {
   public isModal = "";
-  // On local web (ng serve) use same-origin + proxy.conf.json to avoid CORS.
-  // Native apps keep the absolute TMS URL.
+  // Local (ng serve): ใช้ /api/ + proxy.conf.json เลี่ยง CORS
+  // Production / native: ยิงตรง TMS (path จะเป็น /api/api/... ตามที่ระบบใช้จริง)
   public baseURL =
     typeof window !== "undefined" &&
     (window.location.hostname === "localhost" ||
