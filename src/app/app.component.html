@@ -144,6 +144,15 @@
     <ion-footer no-shadow> <ion-text class="ion-text-center" style="padding-left: 10px;">Version
         {{this.util.numberVersion}}</ion-text> </ion-footer>
   </ion-menu>
-  <ion-router-outlet id="main-content"></ion-router-outlet>
+  <ion-router-outlet id="main-content" [class.has-web-nav]="showWebNav"></ion-router-outlet>
+  <!-- Android Classic bottom navigation (เว็บมือถือ) -->
+  <nav class="web-nav-bar" *ngIf="showWebNav" aria-label="การนำทาง">
+    <button type="button" class="web-nav-btn" (click)="goBack()" aria-label="ย้อนกลับ">
+      <ion-icon name="ios-arrow-back" aria-hidden="true"></ion-icon>
+    </button>
+    <button type="button" class="web-nav-btn" (click)="goHome()" aria-label="หน้าหลัก">
+      <span class="web-nav-home-outline" aria-hidden="true"></span>
+    </button>
+  </nav>
   <!-- </ion-split-pane> -->
 </ion-app>

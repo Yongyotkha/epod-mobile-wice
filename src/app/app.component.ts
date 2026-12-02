@@ -1,13 +1,14 @@
 import { Component, OnInit } from '@angular/core';
 
-import { Platform } from '@ionic/angular';
+import { NavController, Platform } from '@ionic/angular';
 import { SplashScreen } from '@ionic-native/splash-screen/ngx';
 import { StatusBar } from '@ionic-native/status-bar/ngx';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { UtilService } from './util.service';
 import { ApiService } from './api.service';
 import { JsonService } from './json.service';
 import { PwaInstallService } from './services/pwa-install.service';
+import { filter } from 'rxjs/operators';
 
 @Component({
   selector: 'app-root',
@@ -22,6 +23,9 @@ export class AppComponent implements OnInit {
   public roleId;
   public color: any;
   subPage = {}
+  /** แสดงแถบนำทางล่างบนเว็บ (ไม่โชว์หน้า login) */
+  public showWebNav = false;
+  public isWeb = false;
 
   public menus = [
     {
@@ -67,6 +71,13 @@ export class AppComponent implements OnInit {
       color: 'primary',
     },
     {
+      title: 'ติดตั้งเป็นแอป',
+      url: '/home',
+      icon_md: 'md-download',
+      icon_ios: 'ios-download',
+      color: 'primary',
+    },
+    {
       title: 'ออกจากระบบ',
       url: '/home',
       icon_md: 'md-exit',
@@ -100,7 +111,8 @@ export class AppComponent implements OnInit {
 
   constructor(private platform: Platform, private splashScreen: SplashScreen, public dataService: JsonService,
     private statusBar: StatusBar, public router: Router, public util: UtilService, public apiservice: ApiService,
-    private pwaInstall: PwaInstallService) {
+    private pwaInstall: PwaInstallService,
+    private navCtrl: NavController) {
     this.initializeApp();
     if (localStorage.getItem('keywords')) {
       this.keywords = JSON.parse(localStorage.getItem('keywords'));
@@ -108,12 +120,36 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit() {
+    this.isWeb = !(
+      this.platform.is('hybrid') ||
+      this.platform.is('cordova') ||
+      this.platform.is('capacitor')
+    );
+
     // On web, Home page asks once after login. Avoid prompting on every app boot here.
-    if (this.platform.is('hybrid') || this.platform.is('cordova') || this.platform.is('capacitor')) {
+    if (!this.isWeb) {
       this.util.requestGPSPermission();
+      this.menus = this.menus.filter((m) => m.title !== 'ติดตั้งเป็นแอป');
     } else {
-      // เว็บบนมือถือ: ชวนเพิ่มเป็นไอคอนหน้าจอโฮม
+      // เว็บ: เตรียมติดตั้งแอปแบบไม่บังคับ + แถบนำทาง
       this.pwaInstall.init();
+      this.router.events
+        .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+        .subscribe((e) => {
+          const url = e.urlAfterRedirects || e.url || '';
+          this.showWebNav = this.isWeb && url.indexOf('/login') === -1;
+          try {
+            document.body.classList.toggle('has-web-nav', this.showWebNav);
+          } catch (err) { /* ignore */ }
+        });
+      this.showWebNav = this.isWeb && (this.router.url || '').indexOf('/login') === -1;
+      try {
+        document.body.classList.toggle('has-web-nav', this.showWebNav);
+      } catch (err) { /* ignore */ }
+      // ซ่อนเมนูติดตั้งถ้าไม่จำเป็น (เช่น ติดตั้งแล้ว / ไม่ใช่มือถือ)
+      if (!this.pwaInstall.shouldOfferInstall()) {
+        this.menus = this.menus.filter((m) => m.title !== 'ติดตั้งเป็นแอป');
+      }
     }
     
     // Override Storage.prototype.clear to preserve remember me credentials globally (supports iOS WKWebView)
@@ -221,11 +257,27 @@ export class AppComponent implements OnInit {
   }
 
   public onLogout = (data: any) => {
-    if (this.menus[parseInt(data)].title == "ออกจากระบบ") {
-      console.log(this.menus[parseInt(data)].title)
-      this.util.logout("ยืนยันการออกจากระบบ", "คุณต้องการออกจากระบบหรือไม่?", this.color);
+    const title = this.menus[parseInt(data)].title;
+    if (title === 'ออกจากระบบ') {
+      this.util.logout('ยืนยันการออกจากระบบ', 'คุณต้องการออกจากระบบหรือไม่?', this.color);
+      return;
     }
+    if (title === 'ติดตั้งเป็นแอป') {
+      this.pwaInstall.offerInstallFromMenu();
+    }
+  }
 
+  /** ปุ่มย้อนกลับแบบแอนดรอยด์ (เว็บ) */
+  goBack(): void {
+    if (window.history.length > 1) {
+      this.navCtrl.back();
+    } else {
+      this.navCtrl.navigateRoot('/home');
+    }
+  }
+
+  goHome(): void {
+    this.navCtrl.navigateRoot('/home');
   }
 
 }

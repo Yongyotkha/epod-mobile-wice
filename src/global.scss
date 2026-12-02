@@ -1162,5 +1162,29 @@ ion-content{
   --background: #e8e8e8;
 }
 
+/*
+ * แถบนำทางเว็บ: ชิดฐาน 48px (ไม่ซ้อน Safe Area ในเบราว์เซอร์)
+ * ปิด Ionic safe-area ล่างชั่วคราวเพื่อไม่ให้ footer/ปุ่มลอยขึ้นซ้ำ
+ */
+body.has-web-nav {
+  --web-nav-height: 48px;
+  --web-nav-offset: var(--web-nav-height);
+  --ion-safe-area-bottom: 0px;
+}
+
+body.has-web-nav .ion-page {
+  bottom: var(--web-nav-offset) !important;
+}
+
+body.has-web-nav ion-footer {
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  body.has-web-nav {
+    --web-nav-offset: calc(var(--web-nav-height) + env(safe-area-inset-bottom, 0px));
+  }
+}
 
 // QR Scanner Camera View removed — use body.scanner-active instead

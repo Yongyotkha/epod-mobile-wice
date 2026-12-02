@@ -4,23 +4,21 @@ import { AlertController, Platform } from '@ionic/angular';
 const DISMISS_KEY = 'pwa-install-dismissed';
 
 /**
- * ชวนผู้ใช้เพิ่มเว็บ ePOD เป็นไอคอนบนมือถือ
- * - Android Chrome + HTTPS: ใช้ beforeinstallprompt ได้
- * - HTTP / iOS / กรณีเบราว์เซอร์ไม่เด้งเอง: แสดงป๊อปอัปคำแนะนำของเราเอง
+ * PWA install — ไม่บังคับเด้งตอนเปิดแอป
+ * ผู้ใช้เลือกติดตั้งเองจากเมนูได้
  */
 @Injectable({
   providedIn: 'root',
 })
 export class PwaInstallService {
   private deferredPrompt: any = null;
-  private promptShownThisSession = false;
 
   constructor(
     private platform: Platform,
     private alertCtrl: AlertController
   ) {}
 
-  /** เรียกครั้งเดียวตอนเปิดแอป (เว็บเท่านั้น) */
+  /** เรียกครั้งเดียวตอนเปิดแอป (เว็บเท่านั้น) — เก็บ event เฉย ๆ ไม่เด้งบังคับ */
   init(): void {
     if (this.isNativeApp()) {
       return;
@@ -34,7 +32,6 @@ export class PwaInstallService {
     window.addEventListener('beforeinstallprompt', (e: Event) => {
       e.preventDefault();
       this.deferredPrompt = e;
-      this.maybeShowNativeInstallPrompt();
     });
 
     window.addEventListener('appinstalled', () => {
@@ -43,12 +40,33 @@ export class PwaInstallService {
         localStorage.setItem(DISMISS_KEY, 'installed');
       } catch (err) { /* ignore */ }
     });
+  }
 
-    // ถ้าเบราว์เซอร์ไม่ยิง beforeinstallprompt (เช่น HTTP LAN / iPhone)
-    // ให้โชว์คำแนะนำเองบนมือถือ
-    this.platform.ready().then(() => {
-      setTimeout(() => this.maybeShowManualGuide(), 1500);
-    });
+  /** มีทางติดตั้งเร็ว (Android Chrome) หรือยัง */
+  canPromptInstall(): boolean {
+    return !!this.deferredPrompt && !this.isStandalone();
+  }
+
+  /** แสดงว่าควรโชว์เมนูติดตั้งบนเว็บมือถือ */
+  shouldOfferInstall(): boolean {
+    if (this.isNativeApp() || this.isStandalone()) {
+      return false;
+    }
+    try {
+      if (localStorage.getItem(DISMISS_KEY) === 'installed') {
+        return false;
+      }
+    } catch (err) { /* ignore */ }
+    return this.isMobile();
+  }
+
+  /** ผู้ใช้กดจากเมนู — ติดตั้งหรือโชว์วิธี */
+  async offerInstallFromMenu(): Promise<void> {
+    if (this.deferredPrompt) {
+      await this.triggerNativeInstall();
+      return;
+    }
+    await this.showManualGuide(true);
   }
 
   private isNativeApp(): boolean {
@@ -85,20 +103,11 @@ export class PwaInstallService {
       (this.platform.is('ios') && !this.isNativeApp());
   }
 
-  private wasDismissed(): boolean {
-    try {
-      return !!localStorage.getItem(DISMISS_KEY);
-    } catch (err) {
-      return false;
-    }
-  }
-
   private registerServiceWorker(): void {
     if (!('serviceWorker' in navigator)) {
       return;
     }
     const host = window.location.hostname;
-    // ตอน ng serve ไม่ลงทะเบียน SW — กันดัก API/ร้อนโหลดพัง + ใช้ proxy ได้ปกติ
     if (host === 'localhost' || host === '127.0.0.1') {
       navigator.serviceWorker.getRegistrations().then((regs) => {
         regs.forEach((r) => r.unregister());
@@ -109,38 +118,6 @@ export class PwaInstallService {
       .register('firebase-messaging-sw.js')
       .then((reg) => console.log('[PWA] SW registered', reg.scope))
       .catch((err) => console.warn('[PWA] SW register failed', err));
-  }
-
-  private async maybeShowNativeInstallPrompt(): Promise<void> {
-    if (this.promptShownThisSession || this.isStandalone() || this.wasDismissed()) {
-      return;
-    }
-    if (!this.deferredPrompt) {
-      return;
-    }
-    this.promptShownThisSession = true;
-
-    const alert = await this.alertCtrl.create({
-      cssClass: 'my-custom-class',
-      header: 'เพิ่มไอคอนบนมือถือ',
-      message:
-        'ต้องการติดตั้ง Wice ePOD เป็นแอปบนหน้าจอโฮมไหม? กดครั้งเดียวแล้วใช้งานได้เร็วขึ้น',
-      backdropDismiss: false,
-      buttons: [
-        {
-          text: 'ไว้ทีหลัง',
-          role: 'cancel',
-          handler: () => this.dismissForNow(),
-        },
-        {
-          text: 'ติดตั้ง',
-          handler: () => {
-            this.triggerNativeInstall();
-          },
-        },
-      ],
-    });
-    await alert.present();
   }
 
   private async triggerNativeInstall(): Promise<void> {
@@ -157,55 +134,41 @@ export class PwaInstallService {
         try {
           localStorage.setItem(DISMISS_KEY, 'installed');
         } catch (err) { /* ignore */ }
-      } else {
-        this.dismissForNow();
       }
     } catch (err) {
       console.warn('[PWA] install prompt failed', err);
     }
   }
 
-  /** คำแนะนำเมื่อไม่มี beforeinstallprompt (HTTP / iOS / ฯลฯ) */
-  private async maybeShowManualGuide(): Promise<void> {
-    if (this.promptShownThisSession || this.isStandalone() || this.wasDismissed()) {
-      return;
-    }
-    // ถ้ามี native prompt แล้ว ให้ใช้ทางนั้น
-    if (this.deferredPrompt) {
-      return;
-    }
-    if (!this.isMobile()) {
-      return;
-    }
-    this.promptShownThisSession = true;
-
+  private async showManualGuide(fromMenu = false): Promise<void> {
     const message = this.isIos()
-      ? 'บน iPhone: กดปุ่ม Share (□↑) ที่แถบ Safari แล้วเลือก “เพิ่มไปยังหน้าโฮม” เพื่อเปิด ePOD แบบแอป'
+      ? 'บน iPhone: กดปุ่ม Share (□↑) ที่แถบ Safari แล้วเลือก “เพิ่มไปยังหน้าโฮม”'
       : 'บน Android: กดเมนู ⋮ มุมขวาบนของ Chrome แล้วเลือก “ติดตั้งแอป” หรือ “เพิ่มไปยังหน้าจอหลัก”';
+
+    const buttons: any[] = [
+      {
+        text: 'ปิด',
+        role: 'cancel',
+      },
+    ];
+    if (fromMenu) {
+      buttons.unshift({
+        text: 'ไม่ต้องแสดงในเมนู',
+        handler: () => {
+          try {
+            localStorage.setItem(DISMISS_KEY, 'installed');
+          } catch (err) { /* ignore */ }
+        },
+      });
+    }
 
     const alert = await this.alertCtrl.create({
       cssClass: 'my-custom-class',
-      header: 'เพิ่มไอคอนบนหน้าจอโฮม',
+      header: 'ติดตั้งเป็นแอป (ไม่บังคับ)',
       message,
-      backdropDismiss: false,
-      buttons: [
-        {
-          text: 'ไม่ต้องเตือนอีก',
-          role: 'cancel',
-          handler: () => this.dismissForNow(),
-        },
-        {
-          text: 'เข้าใจแล้ว',
-          handler: () => this.dismissForNow(),
-        },
-      ],
+      backdropDismiss: true,
+      buttons,
     });
     await alert.present();
-  }
-
-  private dismissForNow(): void {
-    try {
-      localStorage.setItem(DISMISS_KEY, 'later');
-    } catch (err) { /* ignore */ }
   }
 }

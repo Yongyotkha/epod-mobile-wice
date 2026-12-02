@@ -60,3 +60,126 @@ ion-content.cus-menu-content{
   }
 }
 
+/* —— Android Classic Minimal bottom navigation —— */
+.web-nav-bar {
+  /* ติดฐานจอสูง 48px — ไม่เผื่อ Safe Area ในโหมดเบราว์เซอร์ (กันลอย) */
+  --nav-height: 48px;
+  --nav-icon: #454545;
+  --nav-ripple: rgba(0, 0, 0, 0.16);
+  --nav-border: #e0e0e0;
+
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 99990;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  justify-items: stretch;
+  width: 100%;
+  height: var(--nav-height);
+  min-height: var(--nav-height);
+  max-height: var(--nav-height);
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 0;
+  border-top: 1px solid var(--nav-border);
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transform: none;
+}
+
+/* ติดตั้งเป็นแอปแล้วค่อยเผื่อ home indicator */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .web-nav-bar {
+    height: auto;
+    max-height: none;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+.web-nav-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--nav-height);
+  min-height: var(--nav-height);
+  max-height: var(--nav-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nav-icon);
+  cursor: pointer;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.web-nav-btn ion-icon {
+  width: 22px;
+  height: 22px;
+  font-size: 22px;
+  line-height: 22px;
+  color: var(--nav-icon);
+  pointer-events: none;
+}
+
+/* Home: circle outline 22px */
+.web-nav-home-outline {
+  display: block;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 2px solid var(--nav-icon);
+  border-radius: 50%;
+  background: transparent;
+  pointer-events: none;
+}
+
+/* Android ripple */
+.web-nav-btn::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 96px;
+  height: 96px;
+  margin-top: -48px;
+  margin-left: -48px;
+  border-radius: 50%;
+  background: var(--nav-ripple);
+  opacity: 0;
+  transform: scale(0);
+  pointer-events: none;
+}
+
+.web-nav-btn:active::after {
+  animation: web-nav-android-ripple 0.35s ease-out;
+}
+
+@keyframes web-nav-android-ripple {
+  0% {
+    transform: scale(0);
+    opacity: 0.32;
+  }
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+.web-nav-btn:focus-visible {
+  background: rgba(0, 0, 0, 0.04);
+}
+
