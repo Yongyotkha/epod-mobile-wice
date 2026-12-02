@@ -111,6 +111,42 @@ ion-input.searchBtn{
 }
 
 
+/* พื้นที่เลื่อนระหว่าง header กับ footer — ไม่พึ่ง ion-content */
+.order-model-body {
+  position: absolute;
+  top: 56px;
+  bottom: 72px;
+  left: 0;
+  right: 0;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: #fff;
+  z-index: 1;
+}
+
+.order-model-icon {
+  text-align: center;
+}
+
+ion-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+}
+
+ion-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+}
+
 .header .col {
   background-color:lightgrey;
 }

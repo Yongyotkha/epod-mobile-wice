@@ -179,6 +179,11 @@ body:not(.qr-scanning) {
   overflow: auto !important;
 }
 
+/* ตอนเปิด modal: ล็อก scroll หลังบ้าน ให้นิ้วเลื่อนเฉพาะรายการใน modal */
+body:has(ion-modal) {
+  overflow: hidden !important;
+}
+
 /* Make backgrounds transparent only when scanner is active so native camera shows through */
 body.scanner-active,
 body.scanner-active ion-app,
@@ -1164,7 +1169,7 @@ ion-content{
 
 /*
  * แถบนำทางเว็บ: ชิดฐาน 48px (ไม่ซ้อน Safe Area ในเบราว์เซอร์)
- * ปิด Ionic safe-area ล่างชั่วคราวเพื่อไม่ให้ footer/ปุ่มลอยขึ้นซ้ำ
+ * ยกเฉพาะหน้าใน router-outlet — ไม่แตะ ion-modal (กันเลื่อน Order ไม่ได้)
  */
 body.has-web-nav {
   --web-nav-height: 48px;
@@ -1172,13 +1177,40 @@ body.has-web-nav {
   --ion-safe-area-bottom: 0px;
 }
 
-body.has-web-nav .ion-page {
+body.has-web-nav ion-router-outlet > .ion-page {
   bottom: var(--web-nav-offset) !important;
 }
 
 body.has-web-nav ion-footer {
   padding-bottom: 0 !important;
   margin-bottom: 0 !important;
+}
+
+/* ตอนเปิด modal: ซ่อนแถบนำทาง + คืนความสูงหน้า modal เต็มจอ */
+body.has-web-nav:has(ion-modal) .web-nav-bar {
+  display: none !important;
+}
+
+body.has-web-nav ion-modal .ion-page,
+ion-modal .ion-page {
+  top: 0 !important;
+  bottom: 0 !important;
+}
+
+/* ให้ modal อยู่บนสุด และหน้าใน modal เต็มจอ */
+ion-modal {
+  z-index: 100000;
+}
+
+ion-modal .ion-page {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
 }
 
 @media (display-mode: standalone), (display-mode: fullscreen) {

@@ -72,7 +72,8 @@ ion-content.cus-menu-content{
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 99990;
+  /* ต่ำกว่า ion-modal (~20000+) เพื่อไม่ทับ modal / ไม่บล็อกการเลื่อน */
+  z-index: 900;
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: stretch;
